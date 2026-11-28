@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/work' },
 };
 
-/** Work — the projects as a turning ring of cards (see WorkEditorial). */
+/** Work — 3D orbital wheel, ruler dial, sound engine, and preloader (see WorkEditorial). */
 export default function WorkPage() {
   return (
     <main>
