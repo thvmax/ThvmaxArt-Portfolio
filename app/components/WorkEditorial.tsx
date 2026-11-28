@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -15,38 +14,35 @@ import WorkPreloader from './work/WorkPreloader';
 import { workAudio } from './work/workAudio';
 
 /**
- * Work (/work) — 3D orbital project wheel with precision left-edge ruler dial,
- * card-flattening hover physics, procedural Web Audio sound synthesis,
- * staggered kinetic bio, and orbital 5-card preloader.
+ * Work (/work) — monumental, meditative 3D orbital project showcase modeled
+ * directly on the motion physics and gallery restraint of theoportfolio.framer.photos:
+ *   - Massive 400×280px cards sweeping along a wide elliptical arc (Rx≈908, Ry≈1008,
+ *     20° spacing) so only 2–4 projects command the viewport at once with generous air
+ *   - Meditative 2.0°/s ambient drift at rest; silky ~2.2s exponential velocity decay
+ *     (k = 2.55 s⁻¹) on scroll/drag with zero abrupt snapping
+ *   - Pure architectural hover un-tilting in rAF (k = 11.8 s⁻¹, no image zoom/scale)
+ *   - Minimal chrome: left 9-tick vertical dial + active project title, right sound
+ *     toggle, and a whisper-quiet [ Scroll ] cue — keeping 100% focus on the work.
  */
 
 const TICK_COUNT = 9;
 const TICK_GAP = 9; // px between hairline ticks
 const TICKS_PER_PROJECT = 3;
-const WHEEL_ENTRANCE_MS = 960;
+const STEP_RAD = (20 * Math.PI) / 180; // exact 20.0° angular spacing between slots
+const IDLE_VEL = -(2.0 * Math.PI) / 180; // meditative 2.00°/s continuous upward drift
+const SCROLL_DECAY_K = 2.55; // s⁻¹ exponential friction (~2.0–2.4s liquid coast tail)
+const HOVER_RATE_K = 11.8; // s⁻¹ symmetric hover un-tilt smoothing (zero overshoot)
+const EXPAND_DURATION_MS = 920; // silky bloom from compact center into full arc
 
-const BIO_COPY =
-  'Creative director in Dubai. Campaigns, brand systems, motion and product design for bold brands, start to finish.';
-
-/** Prefer high-resolution landscape hero artwork for 10:7 wheel cards, falling back to cover. */
+/** Prefer crisp high-resolution landscape hero artwork for 10:7 gallery plates. */
 function getCardImage(project: V2Project): string | undefined {
   return project.hero?.src ?? project.hero?.set?.[0]?.src ?? project.cover;
 }
 
-/** Smooth cubic ease-out for entrance choreography. */
-function easeOutQuart(t: number): number {
+/** Smooth cubic-bezier-like ease-out for the wheel bloom entrance. */
+function easeOutQuint(t: number): number {
   const c = Math.max(0, Math.min(1, t));
-  return 1 - Math.pow(1 - c, 4);
-}
-
-/** Split headline copy into word/character tokens for staggered kinetic reveal. */
-function buildBioTokens(text: string) {
-  let charIndex = 0;
-  return text.split(' ').map((word, wIdx) => {
-    const chars = Array.from(word).map((ch) => ({ ch, ci: charIndex++ }));
-    charIndex++; // small beat between words
-    return { word, wIdx, chars };
-  });
+  return 1 - Math.pow(1 - c, 4.2);
 }
 
 function SoundIcon({ active }: { active: boolean }) {
@@ -78,74 +74,58 @@ function SoundIcon({ active }: { active: boolean }) {
   );
 }
 
-/** Remember wheel angle within the session when returning from a case study. */
-let savedWheelAngle = 0;
+/** Remember position within the session when navigating back from a case study. */
+let savedSlot = 0;
 
 export default function WorkEditorial() {
   const projects = v2Work;
   const n = projects.length;
-  const stepAngle = (Math.PI * 2) / n;
-
-  const bioTokens = useMemo(() => buildBioTokens(BIO_COPY), []);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const planeRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<(HTMLAnchorElement | null)[]>([]);
+  const innerRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const tickRefs = useRef<(HTMLSpanElement | null)[]>([]);
 
   const [showLoader, setShowLoader] = useState(true);
-  const [revealed, setRevealed] = useState(false);
-  const [focusedIdx, setFocusedIdx] = useState(0);
+  const [chromeVisible, setChromeVisible] = useState(false);
+  const [focusedIdx, setFocusedIdx] = useState(() => ((Math.round(savedSlot) % n) + n) % n);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [soundOn, setSoundOn] = useState(() => workAudio.isEnabled());
-  const [localTime, setLocalTime] = useState<string>('');
 
-  // Mutable animation & input state kept strictly outside React's render loop
+  // Continuous physics & hover smoothing state — kept strictly outside React renders
   const sim = useRef({
-    angle: savedWheelAngle,
-    targetAngle: savedWheelAngle,
-    velocity: 0,
+    // Continuous slot index at 3 o'clock (increasing = wheel moves upward through projects)
+    slot: savedSlot,
+    scrollVel: 0, // excess angular velocity in rad/s above IDLE_VEL
     drag: false,
     moved: false,
     lastX: 0,
     lastY: 0,
+    dragVel: 0,
     hovered: -1,
-    focused: 0,
-    lastAudioNotch: Math.round((savedWheelAngle / stepAngle) * 2),
-    revealed: false,
-    revealAt: 0,
+    focused: ((Math.round(savedSlot) % n) + n) % n,
+    lastAudioNotch: Math.round(savedSlot * 2),
+    hoverProg: new Float32Array(n),
+    curtainStarted: false,
+    expandStarted: false,
+    expandAt: 0,
   });
 
-  // Sync live Dubai time on client only (prevents SSR hydration mismatch)
-  useEffect(() => {
-    const updateClock = () => {
-      try {
-        const formatted = new Intl.DateTimeFormat('en-US', {
-          timeZone: 'Asia/Dubai',
-          hour: 'numeric',
-          minute: '2-digit',
-          hour12: true,
-        }).format(new Date());
-        setLocalTime(formatted);
-      } catch {
-        setLocalTime('');
-      }
-    };
-    updateClock();
-    const id = window.setInterval(updateClock, 30_000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  // Lock page scroll while /work is mounted so wheel scroll drives the orbital ring cleanly
+  // Lock page scroll while /work is mounted so wheel scroll drives the orbital arc cleanly
   useEffect(() => {
     document.body.classList.add('v2-locked');
     return () => document.body.classList.remove('v2-locked');
   }, []);
 
-  const handleReveal = useCallback(() => {
-    setRevealed(true);
-    sim.current.revealed = true;
-    sim.current.revealAt = performance.now();
+  const handleCurtainStart = useCallback(() => {
+    sim.current.curtainStarted = true;
+  }, []);
+
+  const handleExpand = useCallback(() => {
+    sim.current.expandStarted = true;
+    sim.current.expandAt = performance.now();
+    setChromeVisible(true);
   }, []);
 
   const handleLoaderComplete = useCallback(() => {
@@ -157,7 +137,7 @@ export default function WorkEditorial() {
     setSoundOn(next);
   }, []);
 
-  // Main 60fps 3D orbital wheel + left ruler dial rAF loop
+  // Main 60fps 3D orbital wheel, pure architectural hover un-tilt & left ruler dial loop
   useEffect(() => {
     const stage = stageRef.current;
     const plane = planeRef.current;
@@ -166,16 +146,20 @@ export default function WorkEditorial() {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const st = sim.current;
     if (reduced) {
-      st.revealed = true;
-      st.revealAt = 0;
+      st.curtainStarted = true;
+      st.expandStarted = true;
+      st.expandAt = 0;
+      setChromeVisible(true);
     }
 
     let raf = 0;
+    let lastNow = 0;
     let lastW = 0;
     let lastH = 0;
-    let radius = 480;
-    let cx = 420;
-    let cy = 450;
+    let rx = 908;
+    let ry = 1008;
+    let hubX = -15;
+    let hubY = 450;
     let tiltY = -16;
     let tiltX = 4;
 
@@ -185,43 +169,41 @@ export default function WorkEditorial() {
 
       let cardW: number;
       if (w >= 1100) {
-        // Keep the entire orbital arc comfortably framed between the top nav
-        // and the bottom footer, with generous left breathing room for the dial & bio.
-        cardW = Math.min(286, Math.max(210, w * 0.195));
-        const cardH = cardW * 0.7;
-        const safeHalfH = Math.max(170, (h - 178) * 0.5);
-        radius = Math.min(safeHalfH - cardH * 0.5, w * 0.25);
-        cx = Math.max(w * 0.52, w - 160 - radius - cardW * 0.55);
-        cy = h * 0.495;
+        // Matches reference 1440×900: 400×280px cards on a wide Rx≈908, Ry≈1008 elliptical arc
+        cardW = Math.min(416, Math.max(320, w * 0.278));
+        rx = w * 0.625;
+        ry = Math.max(h * 1.12, 920);
+        hubX = -15;
+        hubY = h * 0.5;
         tiltY = -16;
         tiltX = 4;
       } else if (w >= 700) {
-        cardW = Math.min(210, Math.max(150, w * 0.23));
-        const cardH = cardW * 0.7;
-        const safeHalfH = Math.max(150, (h - 210) * 0.5);
-        radius = Math.min(safeHalfH - cardH * 0.5, w * 0.28);
-        cx = w * 0.54;
-        cy = h * 0.45;
+        cardW = Math.min(310, Math.max(228, w * 0.33));
+        rx = w * 0.58;
+        ry = Math.max(h * 0.96, 700);
+        hubX = -12;
+        hubY = h * 0.5;
+        tiltY = -16;
+        tiltX = 4;
+      } else {
+        cardW = Math.min(244, Math.max(194, w * 0.56));
+        rx = w * 0.58;
+        ry = h * 0.62;
+        hubX = -w * 0.04;
+        hubY = h * 0.48;
         tiltY = -18;
         tiltX = 5;
-      } else {
-        cardW = Math.min(156, Math.max(122, w * 0.34));
-        const cardH = cardW * 0.7;
-        radius = Math.min(h * 0.19, w * 0.30, (w - cardW - 18) * 0.48);
-        cx = w * 0.51;
-        cy = h * 0.36;
-        tiltY = -20;
-        tiltX = 6;
       }
 
       const cardH = cardW * 0.7;
       stage.style.setProperty('--wk-card-w', `${cardW.toFixed(1)}px`);
       stage.style.setProperty('--wk-card-h', `${cardH.toFixed(1)}px`);
-      plane.style.setProperty('--wk-tilt-y', `${tiltY}deg`);
-      plane.style.setProperty('--wk-tilt-x', `${tiltX}deg`);
     };
 
     const tick = (now: number) => {
+      const dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 1 / 60;
+      lastNow = now;
+
       const w = stage.clientWidth;
       const h = stage.clientHeight;
       if (!w || !h) {
@@ -232,79 +214,114 @@ export default function WorkEditorial() {
         measure(w, h);
       }
 
-      // Smooth inertial damping toward targetAngle
-      const delta = st.targetAngle - st.angle;
-      st.angle += delta * 0.115;
-      if (Math.abs(delta) < 0.0001) {
-        st.angle = st.targetAngle;
+      // 1. Liquid motion physics: gentle 2.00°/s ambient drift + exponential velocity decay (k = 2.55 s⁻¹)
+      if (!st.drag && (st.curtainStarted || reduced)) {
+        const decay = Math.exp(-SCROLL_DECAY_K * dt);
+        st.scrollVel *= decay;
+        if (Math.abs(st.scrollVel) < 0.0003) st.scrollVel = 0;
+
+        const idle = reduced ? 0 : IDLE_VEL;
+        const totalRadVel = idle + st.scrollVel;
+        // Convert angular velocity to continuous slot progression (negative angle moves upward through slots)
+        st.slot -= (totalRadVel / STEP_RAD) * dt;
       }
 
-      // Entrance progress: compressed bottom-center -> resting left-anchored 3D orbital arc
-      let intro = 0;
+      // 2. Entrance bloom: starts parked at center (0.375×, rotateY(-30deg) rotateX(8deg)),
+      //    then glides left & expands smoothly into resting gallery geometry
+      let expand = 0;
       if (reduced) {
-        intro = 1;
-      } else if (st.revealed) {
-        intro = easeOutQuart((now - st.revealAt) / WHEEL_ENTRANCE_MS);
+        expand = 1;
+      } else if (st.expandStarted) {
+        expand = easeOutQuint((now - st.expandAt) / EXPAND_DURATION_MS);
       }
 
-      const curCx = w * 0.5 + (cx - w * 0.5) * intro;
-      const curCy = h * 0.68 + (cy - h * 0.68) * intro;
-      const curScale = 0.48 + 0.52 * intro;
-      const curTiltY = tiltY - 14 * (1 - intro);
-      const curTiltX = tiltX + 4 * (1 - intro);
+      const curHubX = w * 0.5 + (hubX - w * 0.5) * expand;
+      const curHubY = hubY;
+      const curScale = 0.375 + 0.625 * expand;
+      const curTiltY = -30 + (tiltY + 30) * expand;
+      const curTiltX = 8 + (tiltX - 8) * expand;
 
-      plane.style.transform = `translate3d(${curCx.toFixed(1)}px, ${curCy.toFixed(1)}px, 0) scale(${curScale.toFixed(4)}) rotateY(${curTiltY.toFixed(2)}deg) rotateX(${curTiltX.toFixed(2)}deg)`;
-      plane.style.opacity = st.revealed || reduced ? Math.min(1, intro * 1.45).toFixed(3) : '0';
+      plane.style.transform = `translate3d(${curHubX.toFixed(1)}px, ${curHubY.toFixed(1)}px, 0) scale(${curScale.toFixed(4)}) rotateY(${curTiltY.toFixed(2)}deg) rotateX(${curTiltX.toFixed(2)}deg)`;
+      plane.style.opacity = st.curtainStarted || reduced ? '1' : '0';
 
-      // Trigger crisp mechanical tick sound as slots cross the focus line
-      const audioNotch = Math.round((st.angle / stepAngle) * 2);
+      // 3. Tactile audio detent tick (only during active user scroll/drag — silent during passive idle drift)
+      const audioNotch = Math.round(st.slot * 2);
       if (audioNotch !== st.lastAudioNotch) {
         st.lastAudioNotch = audioNotch;
-        const speedNorm = Math.min(1, Math.abs(delta) * 5.5);
-        workAudio.playTick(speedNorm);
+        if (st.drag || Math.abs(st.scrollVel) > 0.045) {
+          const speedNorm = Math.min(1, Math.abs(st.scrollVel) * 1.4 + (st.drag ? 0.35 : 0));
+          workAudio.playTick(speedNorm);
+        }
       }
 
-      // Determine active project closest to 3 o'clock (angle = 0)
-      const nearest = (((-Math.round(st.angle / stepAngle)) % n) + n) % n;
+      // 4. Active project crossing the 3 o'clock midline
+      const nearest = ((Math.round(st.slot) % n) + n) % n;
       if (nearest !== st.focused) {
         st.focused = nearest;
         setFocusedIdx(nearest);
       }
 
-      // Position each of the N cards around the tilted circular orbital ring
+      // 5. Position each card on the wide 20° elliptical arc + smooth rAF hover un-tilt
+      const hoverLerp = 1 - Math.exp(-HOVER_RATE_K * dt);
+
       for (let i = 0; i < n; i++) {
         const el = cardRefs.current[i];
-        if (!el) continue;
+        const inner = innerRefs.current[i];
+        if (!el || !inner) continue;
 
-        const theta = i * stepAngle + st.angle;
-        const cosT = Math.cos(theta); // +1 at 3 o'clock (front focus), -1 at 9 o'clock (far back)
-        const sinT = Math.sin(theta);
+        // Shortest signed slot distance around the 21-project cycle
+        let diff = (((i - st.slot) % n) + n) % n;
+        if (diff > n / 2) diff -= n;
 
-        const x = cosT * radius;
-        const y = sinT * radius;
+        // Smooth hover progress (symmetric exponential easing, zero overshoot)
+        const targetH = st.hovered === i ? 1 : 0;
+        let hp = st.hoverProg[i];
+        hp += (targetH - hp) * hoverLerp;
+        if (Math.abs(targetH - hp) < 0.001) hp = targetH;
+        st.hoverProg[i] = hp;
 
-        // Smooth atmospheric fade as cards sweep behind on the left half of the wheel
-        // so the left dial, sound toggle, and bio stay crisp and uncluttered.
-        let opacity = 1;
-        if (cosT < 0.14) {
-          const tFade = Math.max(0, Math.min(1, (cosT + 0.38) / 0.52));
-          opacity = tFade * tFade * (3 - 2 * tFade);
+        // Cull far offscreen back-arc cards cleanly
+        if (Math.abs(diff) > 4.4) {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+          continue;
         }
 
-        const isHovered = st.hovered === i;
+        const theta = diff * STEP_RAD;
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+
+        const x = cosT * rx;
+        const y = sinT * ry;
+
+        // Smooth atmospheric fade only near the extreme top/bottom curve edges
+        let opacity = 1;
+        const absDiff = Math.abs(diff);
+        if (absDiff > 2.6) {
+          const fadeT = Math.max(0, Math.min(1, (4.2 - absDiff) / 1.6));
+          opacity = fadeT * fadeT * (3 - 2 * fadeT);
+        }
+
         const baseZ = 1000 + Math.round((cosT + 1) * 140);
-        const zIndex = isHovered ? baseZ + 2000 : baseZ;
+        const zIndex = hp > 0.02 ? baseZ + 2000 : baseZ;
 
         el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
         el.style.opacity = opacity.toFixed(3);
         el.style.zIndex = String(zIndex);
-        el.style.pointerEvents = opacity > 0.14 ? 'auto' : 'none';
+        el.style.pointerEvents = opacity > 0.15 ? 'auto' : 'none';
+
+        // Pure architectural counter-rotation toward camera — no zoom, no scale distortion
+        if (hp > 0.001) {
+          inner.style.transform = `rotateX(${(-curTiltX * hp).toFixed(3)}deg) rotateY(${(-curTiltY * hp).toFixed(3)}deg)`;
+        } else {
+          inner.style.transform = '';
+        }
       }
 
-      // Update the 9 left-edge vertical ruler ticks continuously with wheel motion
-      const continuous = (st.angle / stepAngle) * TICKS_PER_PROJECT;
+      // 6. Update the 9 left-edge vertical ruler ticks continuously with slot motion
+      const continuous = st.slot * TICKS_PER_PROJECT;
       const frac = ((continuous % 1) + 1) % 1;
-      const shiftY = (frac - 0.5) * TICK_GAP;
+      const shiftY = (0.5 - frac) * TICK_GAP;
       const mid = (TICK_COUNT - 1) / 2;
 
       for (let k = 0; k < TICK_COUNT; k++) {
@@ -312,7 +329,7 @@ export default function WorkEditorial() {
         if (!tickEl) continue;
         const dy = (k - mid) * TICK_GAP + shiftY;
         const dist = Math.min(1, Math.abs(dy) / (mid * TICK_GAP + 4.5));
-        const widthRatio = (44 - dist * 28) / 44; // 44px center -> 16px outer
+        const widthRatio = (44 - dist * 28) / 44; // 44px center → 16px outer
         const tickOpacity = Math.max(0.18, 1 - Math.pow(dist, 1.32) * 0.82);
 
         tickEl.style.transform = `translate3d(0, ${dy.toFixed(2)}px, 0) scaleX(${widthRatio.toFixed(4)})`;
@@ -324,16 +341,17 @@ export default function WorkEditorial() {
 
     raf = requestAnimationFrame(tick);
 
-    // Wheel scroll (both vertical and horizontal) rotates the 3D orbital ring
+    // Weighted, cinematic wheel scrolling (~14° per 120px notch over ~2.2s decay)
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      if (!st.revealed && !reduced) return;
+      if (!st.expandStarted && !reduced) return;
       const primary = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
       const clamped = Math.max(-140, Math.min(140, primary));
-      st.targetAngle -= clamped * 0.0023;
+      // Add smooth velocity impulse (capped so rapid trackpad flicks stay graceful & artistic)
+      st.scrollVel = Math.max(-2.6, Math.min(2.6, st.scrollVel - clamped * 0.0046));
     };
 
-    // Pointer drag (mouse & touch)
+    // Smooth pointer/touch drag for touchscreens and direct manipulation
     const onPointerMove = (e: PointerEvent) => {
       if (!st.drag) return;
       const dx = e.clientX - st.lastX;
@@ -341,10 +359,11 @@ export default function WorkEditorial() {
       if (Math.abs(dx) + Math.abs(dy) > 5) {
         st.moved = true;
       }
-      // Vertical drag along the right-hand arc feels directly physical; horizontal also contributes
-      const deltaAngle = (dy * 0.0038 + dx * 0.0018);
-      st.targetAngle += deltaAngle;
-      st.velocity = st.velocity * 0.55 + deltaAngle * 0.45;
+      // Dragging upward moves forward through the projects cleanly
+      const deltaSlots = -dy / Math.max(240, ry * Math.sin(STEP_RAD));
+      st.slot += deltaSlots;
+      const instRadVel = -(deltaSlots * STEP_RAD) * 45;
+      st.dragVel = st.dragVel * 0.65 + instRadVel * 0.35;
       st.lastX = e.clientX;
       st.lastY = e.clientY;
     };
@@ -354,13 +373,12 @@ export default function WorkEditorial() {
       st.drag = false;
       stage.classList.remove('is-dragging');
       if (st.moved) {
-        // Gentle inertial carry-through on release
-        st.targetAngle += st.velocity * 6.5;
+        st.scrollVel = Math.max(-2.2, Math.min(2.2, st.dragVel * 0.55));
       }
-      st.velocity = 0;
+      st.dragVel = 0;
     };
 
-    // Capture-phase click guard so dragging never accidentally opens a case study
+    // Capture-phase click guard so dragging never accidentally triggers navigation
     const onClickCapture = (e: MouseEvent) => {
       const link = (e.target as HTMLElement | null)?.closest?.('a.v2-wk-card') as HTMLElement | null;
       if (!link || !stage.contains(link)) return;
@@ -373,15 +391,15 @@ export default function WorkEditorial() {
       workAudio.playSelect();
     };
 
-    // Keyboard stepping for accessibility
+    // Keyboard stepping with the same liquid velocity feel
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!st.revealed && !reduced) return;
+      if (!st.expandStarted && !reduced) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
         e.preventDefault();
-        st.targetAngle -= stepAngle;
+        st.scrollVel = Math.max(-2.4, st.scrollVel - STEP_RAD * SCROLL_DECAY_K);
       } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
         e.preventDefault();
-        st.targetAngle += stepAngle;
+        st.scrollVel = Math.min(2.4, st.scrollVel + STEP_RAD * SCROLL_DECAY_K);
       }
     };
 
@@ -393,7 +411,7 @@ export default function WorkEditorial() {
     window.addEventListener('keydown', onKeyDown);
 
     return () => {
-      savedWheelAngle = st.angle;
+      savedSlot = st.slot;
       cancelAnimationFrame(raf);
       stage.removeEventListener('wheel', onWheel);
       window.removeEventListener('pointermove', onPointerMove);
@@ -402,7 +420,7 @@ export default function WorkEditorial() {
       window.removeEventListener('click', onClickCapture, true);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [n, stepAngle]);
+  }, [n]);
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
@@ -411,7 +429,7 @@ export default function WorkEditorial() {
     st.moved = false;
     st.lastX = e.clientX;
     st.lastY = e.clientY;
-    st.velocity = 0;
+    st.dragVel = 0;
     stageRef.current?.classList.add('is-dragging');
   };
 
@@ -433,22 +451,17 @@ export default function WorkEditorial() {
   const activeProject = projects[hoveredIdx ?? focusedIdx] ?? projects[0];
 
   return (
-    <section className="v2-wk" aria-label="Selected work showcase">
+    <section className="v2-wk" aria-label="Selected work">
+      <h1 className="v2-sr-only">Selected work</h1>
+
       {showLoader && (
         <WorkPreloader
           projects={projects}
-          onReveal={handleReveal}
+          onCurtainStart={handleCurtainStart}
+          onExpand={handleExpand}
           onComplete={handleLoaderComplete}
         />
       )}
-
-      {/* Top-left contextual studio & Dubai live clock (desktop only, sits in open space beside centred nav) */}
-      <div className={`v2-wk-loc v2-wk-blend${revealed ? ' is-in' : ''}`} aria-hidden={!localTime}>
-        <span className="v2-wk-loc-city">Dubai, UAE</span>
-        <span className="v2-wk-loc-time">
-          Local time{localTime ? ` · ${localTime}` : ''}
-        </span>
-      </div>
 
       {/* Interactive 3D orbital wheel stage */}
       <div
@@ -460,7 +473,6 @@ export default function WorkEditorial() {
         <div ref={planeRef} className="v2-wk-plane">
           {projects.map((project, i) => {
             const imgSrc = getCardImage(project);
-            const isHovered = hoveredIdx === i;
             return (
               <Link
                 key={project.slug}
@@ -468,7 +480,7 @@ export default function WorkEditorial() {
                   cardRefs.current[i] = el;
                 }}
                 href={`/work/${project.slug}`}
-                className={`v2-wk-card${isHovered ? ' is-hovered' : ''}`}
+                className="v2-wk-card"
                 aria-label={`${project.name} — ${projectMeta(project)}`}
                 onPointerEnter={(e) => handleCardEnter(i, e.pointerType)}
                 onPointerLeave={(e) => handleCardLeave(i, e.pointerType)}
@@ -487,7 +499,12 @@ export default function WorkEditorial() {
                 draggable={false}
                 data-cursor="hover"
               >
-                <span className="v2-wk-card-inner">
+                <span
+                  ref={(el) => {
+                    innerRefs.current[i] = el;
+                  }}
+                  className="v2-wk-card-inner"
+                >
                   <span
                     className="v2-wk-card-media"
                     style={{ background: plate(project.accent) }}
@@ -497,13 +514,12 @@ export default function WorkEditorial() {
                         src={imgSrc}
                         alt=""
                         fill
-                        sizes="(max-width: 700px) 44vw, (max-width: 1100px) 28vw, 400px"
+                        sizes="(max-width: 700px) 60vw, (max-width: 1100px) 36vw, 480px"
                         className="v2-wk-card-img"
                         priority={i < 5}
                       />
                     ) : (
                       <span className="v2-wk-card-plate">
-                        <span className="v2-wk-card-plate-meta">{project.cat}</span>
                         <span className="v2-wk-card-plate-name">{project.name}</span>
                       </span>
                     )}
@@ -516,7 +532,7 @@ export default function WorkEditorial() {
       </div>
 
       {/* Left-edge 9-tick vertical ruler dial & active project title */}
-      <div className={`v2-wk-dial v2-wk-blend${revealed ? ' is-in' : ''}`} aria-live="polite">
+      <div className={`v2-wk-dial v2-wk-blend${chromeVisible ? ' is-in' : ''}`} aria-live="polite">
         <div className="v2-wk-ticks" aria-hidden="true">
           {Array.from({ length: TICK_COUNT }, (_, k) => (
             <span
@@ -533,10 +549,10 @@ export default function WorkEditorial() {
         </span>
       </div>
 
-      {/* Right-edge (desktop) / below-dial (tablet & mobile) procedural sound toggle */}
+      {/* Right-edge (desktop) / below-dial (compact) procedural sound toggle */}
       <button
         type="button"
-        className={`v2-wk-sound v2-wk-blend${revealed ? ' is-in' : ''}`}
+        className={`v2-wk-sound v2-wk-blend${chromeVisible ? ' is-in' : ''}`}
         aria-pressed={soundOn}
         onClick={handleToggleSound}
         data-cursor="hover"
@@ -545,33 +561,10 @@ export default function WorkEditorial() {
         <span>{soundOn ? 'SOUND ON' : 'SOUND OFF'}</span>
       </button>
 
-      {/* Bottom-left editorial statement with staggered per-character reveal */}
-      <h1 className={`v2-wk-bio v2-wk-blend${revealed ? ' is-in' : ''}`}>
-        {bioTokens.map(({ wIdx, chars }) => (
-          <span key={wIdx} className="v2-wk-word">
-            {chars.map(({ ch, ci }) => (
-              <span
-                key={ci}
-                className="v2-wk-char"
-                style={{ transitionDelay: `${Math.min(ci * 6, 460)}ms` }}
-              >
-                {ch}
-              </span>
-            ))}
-            {' '}
-          </span>
-        ))}
-      </h1>
-
-      {/* Bottom minimal editorial footer */}
-      <footer className={`v2-wk-foot v2-wk-blend${revealed ? ' is-in' : ''}`}>
-        <span className="v2-wk-foot-scroll">[ Scroll ]</span>
-        <span className="v2-wk-foot-scope">Art direction, motion and product design</span>
-        <span className="v2-wk-foot-right">
-          <span>THVMAX</span>
-          <span className="v2-wk-foot-year">© 2026</span>
-        </span>
-      </footer>
+      {/* Whisper-quiet bottom-left scroll cue (desktop only) */}
+      <span className={`v2-wk-scroll v2-wk-blend${chromeVisible ? ' is-in' : ''}`} aria-hidden="true">
+        [ Scroll ]
+      </span>
     </section>
   );
 }

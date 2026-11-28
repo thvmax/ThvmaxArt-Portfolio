@@ -1675,7 +1675,7 @@ video.v2-case-hero-fill { top: -10%; left: -10%; width: 120%; height: 120%; inse
   .v2-reveal { opacity: 1; transform: none; }
 }
 
-/* ── Work — 3D orbital wheel, ruler dial & preloader (/work) ───────── */
+/* ── Work — monumental 3D orbital wheel, dial & curtain preloader (/work) */
 
 .v2-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -1690,15 +1690,15 @@ video.v2-case-hero-fill { top: -10%; left: -10%; width: 120%; height: 120%; inse
   -webkit-user-select: none;
 }
 
-/* Difference-blended chrome: white ink automatically reads as near-black on
-   light paper (#f4f4f1) and crisp off-white on dark charcoal (#0b0c0d),
-   inverting cleanly whenever project artwork passes underneath. */
+/* Difference-blended minimal chrome: white ink automatically reads as near-black
+   on light paper (#f4f4f1) and crisp off-white on dark charcoal (#0b0c0d),
+   inverting cleanly whenever artwork passes behind it. */
 .v2-wk-blend {
   color: #ffffff;
   mix-blend-mode: difference;
 }
 
-/* ── Preloader (5-card clockwise orbital ring + 000–100 counter) ──── */
+/* ── Preloader (5-card 180° clockwise orbit + upward Swiss curtain lift) */
 
 .v2-wk-loader {
   position: fixed;
@@ -1709,11 +1709,25 @@ video.v2-case-hero-fill { top: -10%; left: -10%; width: 120%; height: 120%; inse
   background: var(--bg);
   color: var(--fg);
   overflow: hidden;
-  transition: opacity 0.62s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translate3d(0, 0, 0);
+  transition: transform 900ms cubic-bezier(0.76, 0, 0.24, 1);
+  will-change: transform;
 }
-.v2-wk-loader.is-exiting {
-  opacity: 0;
+.v2-wk-loader.is-curtain-up {
+  transform: translate3d(0, -100%, 0);
   pointer-events: none;
+}
+
+.v2-wk-loader-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  transition: opacity 240ms ease;
+}
+.v2-wk-loader-stage.is-out {
+  opacity: 0;
 }
 
 .v2-wk-loader-orbit {
@@ -1729,8 +1743,10 @@ video.v2-case-hero-fill { top: -10%; left: -10%; width: 120%; height: 120%; inse
   position: absolute;
   left: 0;
   top: 0;
-  width: clamp(78px, 8vw, 114px);
-  aspect-ratio: 3 / 4;
+  width: 13vmin;
+  min-width: 74px;
+  max-width: 126px;
+  aspect-ratio: 4 / 5;
   border-radius: 0;
   overflow: hidden;
   opacity: 0;
@@ -1751,11 +1767,6 @@ video.v2-case-hero-fill { top: -10%; left: -10%; width: 120%; height: 120%; inse
   flex-direction: column;
   align-items: center;
   text-align: center;
-  transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.45s ease;
-}
-.v2-wk-loader.is-exiting .v2-wk-loader-center {
-  transform: translateY(-10px) scale(0.96);
-  opacity: 0;
 }
 
 .v2-wk-loader-count {
@@ -1777,32 +1788,13 @@ video.v2-case-hero-fill { top: -10%; left: -10%; width: 120%; height: 120%; inse
   line-height: 1.3;
   color: var(--muted);
   min-height: 1.3em;
+  transition: opacity 0.35s ease;
 }
-
-/* ── Top-left location & live clock (desktop) ─────────────────────── */
-
-.v2-wk-loc {
-  position: fixed;
-  top: 15px;
-  left: clamp(1.25rem, 2.2vw, 2rem);
-  z-index: 40;
-  display: flex;
-  flex-direction: column;
-  gap: 0.08rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: -0.03em;
-  line-height: 1.3;
-  pointer-events: none;
+.v2-wk-loader-caption.is-empty {
   opacity: 0;
-  transform: translateY(-6px);
-  transition: opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.12s,
-              transform 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.12s;
 }
-.v2-wk-loc.is-in { opacity: 1; transform: none; }
-.v2-wk-loc-time { opacity: 0.56; font-variant-numeric: tabular-nums; }
 
-/* ── 3D orbital wheel stage & cards ───────────────────────────────── */
+/* ── 3D orbital wheel stage & monumental cards ────────────────────── */
 
 .v2-wk-stage {
   position: absolute;
@@ -1831,8 +1823,8 @@ video.v2-case-hero-fill { top: -10%; left: -10%; width: 120%; height: 120%; inse
   position: absolute;
   left: 0;
   top: 0;
-  width: var(--wk-card-w, 380px);
-  height: var(--wk-card-h, 266px);
+  width: var(--wk-card-w, 400px);
+  height: var(--wk-card-h, 280px);
   display: block;
   transform-style: preserve-3d;
   will-change: transform, opacity;
@@ -1845,22 +1837,14 @@ video.v2-case-hero-fill { top: -10%; left: -10%; width: 120%; height: 120%; inse
   outline-offset: 4px;
 }
 
+/* Pure JS-driven architectural counter-rotation (zero CSS transition conflict, zero zoom) */
 .v2-wk-card-inner {
   position: relative;
   display: block;
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
-  transform: rotateX(0deg) rotateY(0deg) scale(1);
-  transition: transform 0.58s cubic-bezier(0.16, 1, 0.3, 1);
   will-change: transform;
-}
-.v2-wk-card.is-hovered .v2-wk-card-inner,
-.v2-wk-card:focus-visible .v2-wk-card-inner {
-  /* Counter-rotate against the orbital plane to face the camera squarely */
-  transform: rotateX(calc(var(--wk-tilt-x, 4deg) * -1))
-             rotateY(calc(var(--wk-tilt-y, -16deg) * -1))
-             scale(1.035);
 }
 
 .v2-wk-card-media {
@@ -1878,31 +1862,19 @@ video.v2-case-hero-fill { top: -10%; left: -10%; width: 120%; height: 120%; inse
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.v2-wk-card.is-hovered .v2-wk-card-img {
-  transform: scale(1.03);
 }
 
-/* Typographic fallback plate for projects without exported artwork yet */
+/* Minimal typographic plate for projects without exported artwork yet */
 .v2-wk-card-plate {
   position: absolute;
   inset: 0;
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 1.25rem;
+  align-items: flex-end;
+  padding: 1.5rem;
   color: var(--on-art);
 }
-.v2-wk-card-plate-meta {
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  opacity: 0.72;
-}
 .v2-wk-card-plate-name {
-  font-size: clamp(1rem, 1.4vw, 1.35rem);
+  font-size: clamp(1.1rem, 1.5vw, 1.45rem);
   font-weight: 500;
   letter-spacing: -0.03em;
   line-height: 1.1;
@@ -1920,7 +1892,7 @@ video.v2-case-hero-fill { top: -10%; left: -10%; width: 120%; height: 120%; inse
   align-items: center;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.16s;
+  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.15s;
 }
 .v2-wk-dial.is-in { opacity: 1; }
 
@@ -1950,7 +1922,7 @@ video.v2-case-hero-fill { top: -10%; left: -10%; width: 120%; height: 120%; inse
   letter-spacing: -0.04em;
   line-height: 1.2;
   white-space: nowrap;
-  animation: v2-wk-title-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: v2-wk-title-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes v2-wk-title-in {
@@ -1958,7 +1930,7 @@ video.v2-case-hero-fill { top: -10%; left: -10%; width: 120%; height: 120%; inse
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* ── Sound toggle control (right edge on desktop, under dial on tablet/mobile) */
+/* ── Sound toggle control ─────────────────────────────────────────── */
 
 .v2-wk-sound {
   position: absolute;
@@ -1977,11 +1949,11 @@ video.v2-case-hero-fill { top: -10%; left: -10%; width: 120%; height: 120%; inse
   line-height: 1.3;
   text-transform: uppercase;
   opacity: 0;
-  transition: opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.22s,
-              transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.22s,
+              transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .v2-wk-sound.is-in { opacity: 1; }
-.v2-wk-sound:hover { opacity: 0.72; }
+.v2-wk-sound:hover { opacity: 0.7; }
 .v2-wk-sound:active { transform: translateY(-50%) scale(0.96); }
 .v2-wk-sound:focus-visible {
   outline: 1px solid currentColor;
@@ -1989,81 +1961,28 @@ video.v2-case-hero-fill { top: -10%; left: -10%; width: 120%; height: 120%; inse
   border-radius: 2px;
 }
 
-/* ── Bottom-left kinetic bio statement ────────────────────────────── */
+/* ── Whisper-quiet bottom-left scroll cue (desktop only) ──────────── */
 
-.v2-wk-bio {
+.v2-wk-scroll {
   position: absolute;
   left: clamp(1.25rem, 2.2vw, 2rem);
-  bottom: clamp(3.15rem, 5.2vh, 4.1rem);
+  bottom: clamp(1.1rem, 2.2vh, 1.6rem);
   z-index: 30;
-  width: min(44vw, 430px);
-  max-width: calc(100% - 2.5rem);
-  font-family: var(--sans) !important;
-  font-size: clamp(1.25rem, 1.65vw, 1.5rem);
-  font-weight: 400 !important;
-  line-height: 1.08;
-  letter-spacing: -0.02em !important;
-  pointer-events: none;
-}
-
-.v2-wk-word {
-  display: inline-block;
-  white-space: nowrap;
-  margin-right: 0.24em;
-  overflow: hidden;
-  vertical-align: bottom;
-}
-
-.v2-wk-char {
-  display: inline-block;
-  opacity: 0;
-  transform: translateY(105%);
-  transition: transform 0.48s cubic-bezier(0.16, 1, 0.3, 1),
-              opacity 0.36s cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: transform, opacity;
-}
-.v2-wk-bio.is-in .v2-wk-char {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-/* ── Bottom footer bar ────────────────────────────────────────────── */
-
-.v2-wk-foot {
-  position: absolute;
-  left: clamp(1.25rem, 2.2vw, 2rem);
-  right: clamp(1.25rem, 2.2vw, 2rem);
-  bottom: clamp(1rem, 2vh, 1.4rem);
-  z-index: 30;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 1rem;
+  font-family: var(--sans);
   font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: -0.03em;
   line-height: 1.3;
   pointer-events: none;
   opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.25s,
-              transform 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.25s;
+  transition: opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.35s;
 }
-.v2-wk-foot.is-in { opacity: 1; transform: none; }
-.v2-wk-foot-scroll { justify-self: start; opacity: 0.56; }
-.v2-wk-foot-scope { justify-self: center; opacity: 0.56; }
-.v2-wk-foot-right {
-  justify-self: end;
-  display: inline-flex;
-  align-items: center;
-  gap: 1.5rem;
-}
-.v2-wk-foot-year { opacity: 0.56; font-variant-numeric: tabular-nums; }
+.v2-wk-scroll.is-in { opacity: 0.48; }
 
 /* ── Responsive adaptation (tablet & mobile) ──────────────────────── */
 
 @media (max-width: 960px) {
-  .v2-wk-loc { display: none; }
+  .v2-wk-scroll { display: none; }
   .v2-wk-sound {
     right: auto;
     left: clamp(1rem, 3vw, 1.5rem);
@@ -2071,38 +1990,26 @@ video.v2-case-hero-fill { top: -10%; left: -10%; width: 120%; height: 120%; inse
     transform: none;
   }
   .v2-wk-sound:active { transform: scale(0.96); }
-  .v2-wk-foot {
-    grid-template-columns: 1fr auto;
-  }
-  .v2-wk-foot-scroll,
-  .v2-wk-foot-scope { display: none; }
-  .v2-wk-foot-right {
-    grid-column: 1 / -1;
-    width: 100%;
-    justify-self: stretch;
-    justify-content: space-between;
-  }
-  .v2-wk-bio {
-    width: min(76vw, 380px);
-    font-size: 1.25rem;
-    line-height: 1.1;
-  }
 }
 
 @media (max-width: 640px) {
-  .v2-wk-dial { top: 36%; }
-  .v2-wk-active-title { font-size: 0.9375rem; max-width: 54vw; overflow: hidden; text-overflow: ellipsis; }
-  .v2-wk-sound { top: 61%; left: clamp(1.25rem, 4vw, 1.5rem); }
-  .v2-wk-bio {
-    width: calc(100% - 2.5rem);
-    bottom: 3rem;
-    font-size: 1.1875rem;
+  .v2-wk-dial { top: 48%; }
+  .v2-wk-active-title {
+    font-size: 0.9375rem;
+    max-width: 52vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .v2-wk-sound {
+    top: auto;
+    bottom: 1.5rem;
+    left: 1.25rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .v2-wk-loader { display: none; }
-  .v2-wk-char { opacity: 1; transform: none; transition: none; }
-  .v2-wk-loc, .v2-wk-dial, .v2-wk-sound, .v2-wk-foot { opacity: 1; transform: none; transition: none; }
+  .v2-wk-dial, .v2-wk-sound, .v2-wk-scroll { opacity: 1; transition: none; }
+  .v2-wk-scroll { opacity: 0.48; }
   .v2-wk-active-title { animation: none; }
 }
