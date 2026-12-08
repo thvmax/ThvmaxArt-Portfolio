@@ -1,7 +1,12 @@
 import type { Metadata, Viewport } from 'next';
+import Script from 'next/script';
+import { Analytics } from '@vercel/analytics/next';
 import './site.css';
 import SiteFrame from './components/V2Frame';
 import { v2AreaServed, v2Site, v2Social } from '@/lib/v2content';
+
+// Google Analytics 4 measurement ID (thvmaxart.com)
+const GA_ID = 'G-DSW5CT9N39';
 
 // One family for the whole site — Host Grotesk — in five weights, loaded
 // from the Google CSS API. Hierarchy comes from weight and size alone.
@@ -178,6 +183,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <SiteFrame>{children}</SiteFrame>
+        {/* Audience: Vercel Web Analytics (cookieless) and Google Analytics 4.
+            GA4 counts client-side page changes itself through enhanced measurement. */}
+        <Analytics />
+        <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} strategy="afterInteractive" />
+        <Script id="ga4" strategy="afterInteractive">
+          {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GA_ID}');`}
+        </Script>
       </body>
     </html>
   );
