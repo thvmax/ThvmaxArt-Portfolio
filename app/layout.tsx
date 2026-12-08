@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './site.css';
 import SiteFrame from './components/V2Frame';
 import { v2AreaServed, v2Site, v2Social } from '@/lib/v2content';
+import { Analytics } from '@vercel/analytics/next';
 
 // One family for the whole site — Host Grotesk — in five weights, loaded
 // from the Google CSS API. Hierarchy comes from weight and size alone.
@@ -178,6 +179,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <SiteFrame>{children}</SiteFrame>
+        <Analytics />
       </body>
     </html>
   );
