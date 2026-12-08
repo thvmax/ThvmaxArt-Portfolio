@@ -1979,6 +1979,15 @@ video.v2-case-hero-fill { top: -10%; left: -10%; width: 120%; height: 120%; inse
 }
 .v2-wk-scroll.is-in { opacity: 0.48; }
 
+/* Repeat visits to /work open immediately without chrome entrance delays */
+.v2-wk.is-instant .v2-wk-dial,
+.v2-wk.is-instant .v2-wk-scroll {
+  transition: none;
+}
+.v2-wk.is-instant .v2-wk-sound {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 /* ── Responsive adaptation (tablet & mobile) ──────────────────────── */
 
 @media (max-width: 960px) {

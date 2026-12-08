@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -74,8 +75,34 @@ function SoundIcon({ active }: { active: boolean }) {
   );
 }
 
-/** Remember position within the session when navigating back from a case study. */
+const WORK_INTRO_SEEN_KEY = 'v2-work-seen';
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+/** Remember position and whether the /work entrance has played in this session. */
 let savedSlot = 0;
+let workIntroSeen = false;
+
+function hasSeenWorkIntro(): boolean {
+  if (workIntroSeen) return true;
+  if (typeof window === 'undefined') return false;
+  try {
+    if (sessionStorage.getItem(WORK_INTRO_SEEN_KEY) === '1') {
+      workIntroSeen = true;
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
+function markWorkIntroSeen(): void {
+  workIntroSeen = true;
+  if (typeof window === 'undefined') return;
+  try {
+    sessionStorage.setItem(WORK_INTRO_SEEN_KEY, '1');
+  } catch {}
+}
+
+type IntroMode = 'pending' | 'play' | 'skip' | 'done';
 
 export default function WorkEditorial() {
   const projects = v2Work;
@@ -87,7 +114,7 @@ export default function WorkEditorial() {
   const innerRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const tickRefs = useRef<(HTMLSpanElement | null)[]>([]);
 
-  const [showLoader, setShowLoader] = useState(true);
+  const [introMode, setIntroMode] = useState<IntroMode>('pending');
   const [chromeVisible, setChromeVisible] = useState(false);
   const [focusedIdx, setFocusedIdx] = useState(() => ((Math.round(savedSlot) % n) + n) % n);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -107,6 +134,8 @@ export default function WorkEditorial() {
     focused: ((Math.round(savedSlot) % n) + n) % n,
     lastAudioNotch: Math.round(savedSlot * 2),
     hoverProg: new Float32Array(n),
+    instant: false,
+    playingIntro: false,
     curtainStarted: false,
     expandStarted: false,
     expandAt: 0,
@@ -119,6 +148,7 @@ export default function WorkEditorial() {
   }, []);
 
   const handleCurtainStart = useCallback(() => {
+    markWorkIntroSeen();
     sim.current.curtainStarted = true;
   }, []);
 
@@ -129,7 +159,9 @@ export default function WorkEditorial() {
   }, []);
 
   const handleLoaderComplete = useCallback(() => {
-    setShowLoader(false);
+    markWorkIntroSeen();
+    sim.current.playingIntro = false;
+    setIntroMode('done');
   }, []);
 
   const handleToggleSound = useCallback(() => {
@@ -138,18 +170,27 @@ export default function WorkEditorial() {
   }, []);
 
   // Main 60fps 3D orbital wheel, pure architectural hover un-tilt & left ruler dial loop
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const stage = stageRef.current;
     const plane = planeRef.current;
     if (!stage || !plane) return;
 
+    const mountAt = performance.now();
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const skipIntro = reduced || hasSeenWorkIntro();
     const st = sim.current;
-    if (reduced) {
+    if (skipIntro) {
+      st.instant = true;
+      st.playingIntro = false;
       st.curtainStarted = true;
       st.expandStarted = true;
       st.expandAt = 0;
+      setIntroMode('skip');
       setChromeVisible(true);
+    } else {
+      st.instant = false;
+      st.playingIntro = true;
+      setIntroMode('play');
     }
 
     let raf = 0;
@@ -200,22 +241,16 @@ export default function WorkEditorial() {
       stage.style.setProperty('--wk-card-h', `${cardH.toFixed(1)}px`);
     };
 
-    const tick = (now: number) => {
-      const dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 1 / 60;
-      lastNow = now;
-
+    const renderFrame = (now: number, dt: number) => {
       const w = stage.clientWidth;
       const h = stage.clientHeight;
-      if (!w || !h) {
-        raf = requestAnimationFrame(tick);
-        return;
-      }
+      if (!w || !h) return;
       if (w !== lastW || h !== lastH) {
         measure(w, h);
       }
 
       // 1. Liquid motion physics: gentle 2.00°/s ambient drift + exponential velocity decay (k = 2.55 s⁻¹)
-      if (!st.drag && (st.curtainStarted || reduced)) {
+      if (dt > 0 && !st.drag && (st.instant || st.curtainStarted || reduced)) {
         const decay = Math.exp(-SCROLL_DECAY_K * dt);
         st.scrollVel *= decay;
         if (Math.abs(st.scrollVel) < 0.0003) st.scrollVel = 0;
@@ -227,9 +262,10 @@ export default function WorkEditorial() {
       }
 
       // 2. Entrance bloom: starts parked at center (0.375×, rotateY(-30deg) rotateX(8deg)),
-      //    then glides left & expands smoothly into resting gallery geometry
+      //    then glides left & expands smoothly into resting gallery geometry.
+      //    Repeat visits in the same session open directly in resting geometry.
       let expand = 0;
-      if (reduced) {
+      if (st.instant || reduced) {
         expand = 1;
       } else if (st.expandStarted) {
         expand = easeOutQuint((now - st.expandAt) / EXPAND_DURATION_MS);
@@ -242,7 +278,7 @@ export default function WorkEditorial() {
       const curTiltX = 8 + (tiltX - 8) * expand;
 
       plane.style.transform = `translate3d(${curHubX.toFixed(1)}px, ${curHubY.toFixed(1)}px, 0) scale(${curScale.toFixed(4)}) rotateY(${curTiltY.toFixed(2)}deg) rotateX(${curTiltX.toFixed(2)}deg)`;
-      plane.style.opacity = st.curtainStarted || reduced ? '1' : '0';
+      plane.style.opacity = st.instant || st.curtainStarted || reduced ? '1' : '0';
 
       // 3. Tactile audio detent tick (only during active user scroll/drag — silent during passive idle drift)
       const audioNotch = Math.round(st.slot * 2);
@@ -335,16 +371,25 @@ export default function WorkEditorial() {
         tickEl.style.transform = `translate3d(0, ${dy.toFixed(2)}px, 0) scaleX(${widthRatio.toFixed(4)})`;
         tickEl.style.opacity = tickOpacity.toFixed(3);
       }
+    };
 
+    const tick = (now: number) => {
+      const dt = lastNow ? Math.max(0, Math.min(0.05, (now - lastNow) / 1000)) : 1 / 60;
+      lastNow = now;
+      renderFrame(now, dt);
       raf = requestAnimationFrame(tick);
     };
+
+    if (skipIntro) {
+      renderFrame(mountAt, 0);
+    }
 
     raf = requestAnimationFrame(tick);
 
     // Weighted, cinematic wheel scrolling (~14° per 120px notch over ~2.2s decay)
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      if (!st.expandStarted && !reduced) return;
+      if (!st.instant && !st.expandStarted && !reduced) return;
       const primary = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
       const clamped = Math.max(-140, Math.min(140, primary));
       // Add smooth velocity impulse (capped so rapid trackpad flicks stay graceful & artistic)
@@ -393,7 +438,7 @@ export default function WorkEditorial() {
 
     // Keyboard stepping with the same liquid velocity feel
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!st.expandStarted && !reduced) return;
+      if (!st.instant && !st.expandStarted && !reduced) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
         e.preventDefault();
         st.scrollVel = Math.max(-2.4, st.scrollVel - STEP_RAD * SCROLL_DECAY_K);
@@ -412,6 +457,12 @@ export default function WorkEditorial() {
 
     return () => {
       savedSlot = st.slot;
+      if (
+        st.playingIntro &&
+        (performance.now() - mountAt > 250 || window.location.pathname.replace(/\/$/, '') !== '/work')
+      ) {
+        markWorkIntroSeen();
+      }
       cancelAnimationFrame(raf);
       stage.removeEventListener('wheel', onWheel);
       window.removeEventListener('pointermove', onPointerMove);
@@ -449,12 +500,13 @@ export default function WorkEditorial() {
   };
 
   const activeProject = projects[hoveredIdx ?? focusedIdx] ?? projects[0];
+  const isInstant = introMode === 'skip';
 
   return (
-    <section className="v2-wk" aria-label="Selected work">
+    <section className={`v2-wk${isInstant ? ' is-instant' : ''}`} aria-label="Selected work">
       <h1 className="v2-sr-only">Selected work</h1>
 
-      {showLoader && (
+      {introMode === 'play' && (
         <WorkPreloader
           projects={projects}
           onCurtainStart={handleCurtainStart}
