@@ -21,10 +21,10 @@ export default function Band({ label, heading, children, id }: Props) {
         <h2 className="v2-band-head">{heading}</h2>
         {children}
       </Reveal>
-      <div className="v2-band-foot">
+      <footer className="v2-band-foot">
         <span>{v2Site.owner}</span>
         <span>{v2Site.copyright}</span>
-      </div>
+      </footer>
     </section>
   );
 }

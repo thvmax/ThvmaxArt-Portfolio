@@ -12,7 +12,6 @@ import StatCounter from './StatCounter';
 export default function AboutSection() {
   const portraitRef = useRef<HTMLDivElement | null>(null);
 
-  // Portrait tilts toward the cursor — small angle, long ease.
   const tilt = (e: MouseEvent<HTMLDivElement>) => {
     const el = portraitRef.current;
     if (!el) return;
@@ -23,16 +22,19 @@ export default function AboutSection() {
     const py = (e.clientY - r.top) / r.height - 0.5;
 
     gsap.to(el, {
-      rotateY: px * 9,
-      rotateX: -py * 9,
+      rotateY: px * 8,
+      rotateX: -py * 8,
       transformPerspective: 900,
-      duration: 0.6,
+      duration: 0.55,
       ease: 'power3.out',
     });
   };
 
   const reset = () => {
-    gsap.to(portraitRef.current, { rotateY: 0, rotateX: 0, duration: 0.9, ease: 'elastic.out(1, 0.5)' });
+    const el = portraitRef.current;
+    if (!el) return;
+    if (window.matchMedia('(pointer: coarse), (prefers-reduced-motion: reduce)').matches) return;
+    gsap.to(el, { rotateY: 0, rotateX: 0, duration: 0.65, ease: 'power3.out' });
   };
 
   return (
@@ -46,7 +48,7 @@ export default function AboutSection() {
             </span>
           ))}
           {v2About.headingRest}
-          <span className="v2-italic">{v2About.headingItalic}</span>.
+          <span className="v2-italic">{v2About.headingItalic}.</span>
         </h1>
       </Reveal>
 
@@ -62,13 +64,12 @@ export default function AboutSection() {
             className="v2-portrait"
             onMouseMove={tilt}
             onMouseLeave={reset}
-            data-cursor="hover"
           >
-            {/* Figma export, committed to public/ */}
             <Image
               src={v2About.portrait.src}
               alt="Thu Ta Soe"
               fill
+              priority
               sizes="(max-width: 1100px) 90vw, 30vw"
               style={{ objectFit: 'cover' }}
             />
@@ -92,11 +93,11 @@ export default function AboutSection() {
       </Reveal>
 
       <Reveal className="v2-sub">
-        <ScrambleLabel accent>EXPERIENCE</ScrambleLabel>
+        <ScrambleLabel as="h2" accent>EXPERIENCE</ScrambleLabel>
         <div className="v2-exp">
           {v2About.experience.map((x) => (
-            <div className="v2-exp-row" key={x.role + x.year} data-cursor="hover">
-              <div>
+            <div className="v2-exp-row" key={x.role + x.year}>
+              <div className="v2-exp-head">
                 <div className="v2-exp-role">{x.role}</div>
                 <div className="v2-exp-co">{x.co}</div>
               </div>
@@ -123,7 +124,7 @@ export default function AboutSection() {
 
       <div className="v2-cols">
         <Reveal>
-          <ScrambleLabel accent>TOOLKIT</ScrambleLabel>
+          <ScrambleLabel as="h2" accent>TOOLKIT</ScrambleLabel>
           <div className="v2-toolkit">
             {v2About.toolkit.map((t) => (
               <div key={t.label}>
@@ -135,7 +136,7 @@ export default function AboutSection() {
         </Reveal>
 
         <Reveal delay={0.05}>
-          <ScrambleLabel accent>EDUCATION</ScrambleLabel>
+          <ScrambleLabel as="h2" accent>EDUCATION</ScrambleLabel>
           <div className="v2-edu">
             {v2About.education.map((e) => (
               <div key={e.title}>

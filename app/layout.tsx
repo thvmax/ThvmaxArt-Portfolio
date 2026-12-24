@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { Host_Grotesk } from 'next/font/google';
 import Script from 'next/script';
 import { Analytics } from '@vercel/analytics/next';
 import './site.css';
@@ -8,10 +9,14 @@ import { v2AreaServed, v2Site, v2Social } from '@/lib/v2content';
 // Google Analytics 4 measurement ID (thvmaxart.com)
 const GA_ID = 'G-DSW5CT9N39';
 
-// One family for the whole site — Host Grotesk — in five weights, loaded
-// from the Google CSS API. Hierarchy comes from weight and size alone.
-const FONTS =
-  'https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@300;400;500;600;700&display=swap';
+// One self-hosted family for the whole site — Host Grotesk — in five weights.
+// Hierarchy comes from weight and size alone, with zero external CSS blocking.
+const hostGrotesk = Host_Grotesk({
+  subsets: ['latin'],
+  weight: ['300', '400', '500', '600', '700'],
+  display: 'swap',
+  variable: '--font-host-grotesk',
+});
 
 const DESCRIPTION =
   'Thu Ta Soe (THVMAX) — Myanmar-born senior creative designer and art director based in Dubai. Campaign art direction, motion and product design for brands across Myanmar, the UAE, the Middle East and worldwide.';
@@ -153,27 +158,20 @@ const SITE_JSONLD = JSON.stringify({
 });
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const isVercel = Boolean(process.env.VERCEL);
+
   return (
-    <html lang="en">
+    <html lang="en" className={hostGrotesk.variable} suppressHydrationWarning>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link rel="stylesheet" href={FONTS} />
         {/* Resolve the theme before first paint, or a light-mode visitor
-            gets a dark flash on every navigation. The same script decides
-            whether the intro plays (see V2Intro). */}
+            gets a dark flash on every navigation. */}
         <script
           dangerouslySetInnerHTML={{
             __html:
               "(function(){try{var t=localStorage.getItem('thv-theme');" +
               "if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}" +
               "document.documentElement.setAttribute('data-theme',t);}" +
-              "catch(e){document.documentElement.setAttribute('data-theme','dark');}" +
-              // First visit of the session, landing on home: raise the intro
-              // sheet now, before paint, so the page never shows ahead of it.
-              "try{if(location.pathname==='/'&&!sessionStorage.getItem('v2-intro-seen')" +
-              "&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)" +
-              "document.documentElement.setAttribute('data-intro','play');}catch(e){}})();",
+              "catch(e){document.documentElement.setAttribute('data-theme','dark');}})();",
           }}
         />
         <script
@@ -183,9 +181,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <SiteFrame>{children}</SiteFrame>
-        {/* Audience: Vercel Web Analytics (cookieless) and Google Analytics 4.
-            GA4 counts client-side page changes itself through enhanced measurement. */}
-        <Analytics />
+        {/* Audience: Vercel Web Analytics (cookieless, Vercel deployments only)
+            and Google Analytics 4. */}
+        {isVercel ? <Analytics /> : null}
         <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} strategy="afterInteractive" />
         <Script id="ga4" strategy="afterInteractive">
           {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GA_ID}');`}

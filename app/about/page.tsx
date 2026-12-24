@@ -24,7 +24,7 @@ export default function AboutPage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: PROFILE_JSONLD }} />
-      <main>
+      <main id="main">
         <AboutSection />
 
         <Band

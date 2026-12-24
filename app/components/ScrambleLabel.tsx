@@ -6,21 +6,22 @@ const GLYPHS = '01·/#%ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 interface Props {
   children: string;
+  as?: 'span' | 'h2' | 'h3';
   className?: string;
   accent?: boolean;
 }
 
 /**
- * Mono section label that decodes itself the first time it scrolls in —
- * the small "systems" tic that ties the mono labels to the rest of the
- * futuristic hover language. Falls back to plain text when the user
- * prefers reduced motion or JS is still loading.
+ * Mono section label with subtle scroll-in decode.
+ * Keeps real, unmodified text in an `.v2-sr-only` span so screen readers and
+ * page search never encounter garbled intermediate glyphs.
  */
-export default function ScrambleLabel({ children, className = '', accent }: Props) {
-  const ref = useRef<HTMLSpanElement | null>(null);
+export default function ScrambleLabel({ children, as = 'span', className = '', accent }: Props) {
+  const Tag = as;
+  const visualRef = useRef<HTMLSpanElement | null>(null);
 
   useEffect(() => {
-    const el = ref.current;
+    const el = visualRef.current;
     if (!el) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
@@ -29,7 +30,7 @@ export default function ScrambleLabel({ children, className = '', accent }: Prop
     let raf = 0;
 
     const run = () => {
-      const total = target.length * 3 + 12;
+      const total = target.length * 2 + 10;
       const tick = () => {
         const revealed = Math.floor((frame / total) * target.length * 1.6);
         el.textContent = target
@@ -65,12 +66,16 @@ export default function ScrambleLabel({ children, className = '', accent }: Prop
     return () => {
       io.disconnect();
       cancelAnimationFrame(raf);
+      el.textContent = target;
     };
   }, [children]);
 
   return (
-    <span ref={ref} className={`v2-label ${accent ? 'v2-label--accent' : ''} ${className}`}>
-      {children}
-    </span>
+    <Tag className={`v2-label ${accent ? 'v2-label--accent' : ''} ${className}`}>
+      <span className="v2-sr-only">{children}</span>
+      <span ref={visualRef} aria-hidden="true">
+        {children}
+      </span>
+    </Tag>
   );
 }

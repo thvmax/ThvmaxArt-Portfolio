@@ -27,8 +27,8 @@ export const useSmoothScroll = () => useContext(SmoothScrollContext);
 
 /**
  * App-level smooth-scroll provider.
- * Everything touching window/document lives inside useEffect, so the
- * component is SSR-safe under the App Router.
+ * Skips Lenis entirely under `prefers-reduced-motion: reduce` (including live
+ * system preference changes) so zero rAF ticker overhead runs when disabled.
  */
 export default function SmoothScroll({ children }: { children: React.ReactNode }) {
   const lenisRef = useRef<Lenis | null>(null);
@@ -36,33 +36,54 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
 
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let tick: ((time: number) => void) | null = null;
 
-    // Low lerp → slow, heavy, cinematic glide
-    const lenis = new Lenis({
-      lerp: 0.055,
-      smoothWheel: !reduced,
-      touchMultiplier: 1.6,
-    });
-    lenisRef.current = lenis;
+    const teardown = () => {
+      if (tick) {
+        gsap.ticker.remove(tick);
+        tick = null;
+      }
+      if (lenisRef.current) {
+        lenisRef.current.destroy();
+        lenisRef.current = null;
+      }
+    };
 
-    // Keep ScrollTrigger in sync with Lenis and drive Lenis off the
-    // GSAP ticker so both share one rAF loop.
-    lenis.on('scroll', ScrollTrigger.update);
-    const tick = (time: number) => lenis.raf(time * 1000);
-    gsap.ticker.add(tick);
-    gsap.ticker.lagSmoothing(0);
+    const setup = () => {
+      teardown();
+      if (mq.matches) return;
+
+      const lenis = new Lenis({
+        lerp: 0.11,
+        smoothWheel: true,
+        touchMultiplier: 1.4,
+      });
+      lenisRef.current = lenis;
+
+      lenis.on('scroll', ScrollTrigger.update);
+      tick = (time: number) => lenis.raf(time * 1000);
+      gsap.ticker.add(tick);
+      gsap.ticker.lagSmoothing(0);
+    };
+
+    setup();
+    mq.addEventListener('change', setup);
 
     return () => {
-      gsap.ticker.remove(tick);
-      lenis.destroy();
-      lenisRef.current = null;
+      mq.removeEventListener('change', setup);
+      teardown();
     };
   }, []);
 
   const scrollTo = useCallback((target: string) => {
-    const el = document.querySelector(target);
-    if (el) lenisRef.current?.scrollTo(el as HTMLElement, { duration: 1.8 });
+    const el = document.querySelector(target) as HTMLElement | null;
+    if (!el) return;
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(el, { duration: 1.0 });
+    } else {
+      el.scrollIntoView({ behavior: 'auto' });
+    }
   }, []);
 
   const stop = useCallback(() => lenisRef.current?.stop(), []);

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from 'next/link';
 import { useRef, type MouseEvent, type ReactNode } from 'react';
 import { gsap } from 'gsap';
 import ArrowUpRight from './ArrowUpRight';
@@ -17,9 +18,9 @@ interface Props {
 }
 
 /**
- * Magnetic pill CTA. The whole pill leans toward the cursor, the knob
- * leans a little further, and the label swaps for its own duplicate on
- * hover (CSS). Pointer maths is skipped on coarse pointers.
+ * Magnetic pill CTA. Uses Next.js `<Link>` for internal routes to preserve
+ * prefetching, respects `prefers-reduced-motion`, and eases back cleanly
+ * without overshoot bounce.
  */
 export default function Pill({
   href,
@@ -44,13 +45,43 @@ export default function Pill({
     const dx = e.clientX - (r.left + r.width / 2);
     const dy = e.clientY - (r.top + r.height / 2);
 
-    gsap.to(el, { x: dx * 0.22, y: dy * 0.32, duration: 0.5, ease: 'power3.out' });
-    gsap.to(knobRef.current, { x: dx * 0.1, y: dy * 0.14, duration: 0.5, ease: 'power3.out' });
+    gsap.to(el, { x: dx * 0.22, y: dy * 0.32, duration: 0.45, ease: 'power3.out' });
+    gsap.to(knobRef.current, { x: dx * 0.1, y: dy * 0.14, duration: 0.45, ease: 'power3.out' });
   };
 
   const onLeave = () => {
-    gsap.to([ref.current, knobRef.current], { x: 0, y: 0, duration: 0.7, ease: 'elastic.out(1, 0.45)' });
+    if (window.matchMedia('(pointer: coarse), (prefers-reduced-motion: reduce)').matches) return;
+    gsap.to([ref.current, knobRef.current], { x: 0, y: 0, duration: 0.55, ease: 'power3.out' });
   };
+
+  const cls = `v2-pill ${ghost ? 'v2-pill--ghost' : ''} ${large ? 'v2-pill--lg' : ''} ${className}`;
+  const inner = (
+    <>
+      <span className="v2-pill-label">
+        <span>{label}</span>
+        <span aria-hidden="true">{label}</span>
+      </span>
+      <span ref={knobRef} className="v2-knob" aria-hidden="true">
+        {knob}
+      </span>
+    </>
+  );
+
+  if (href.startsWith('/') && !target) {
+    return (
+      <Link
+        ref={ref}
+        href={href}
+        onClick={onClick}
+        onMouseMove={onMove}
+        onMouseLeave={onLeave}
+        data-cursor="hover"
+        className={cls}
+      >
+        {inner}
+      </Link>
+    );
+  }
 
   return (
     <a
@@ -62,15 +93,9 @@ export default function Pill({
       onMouseMove={onMove}
       onMouseLeave={onLeave}
       data-cursor="hover"
-      className={`v2-pill ${ghost ? 'v2-pill--ghost' : ''} ${large ? 'v2-pill--lg' : ''} ${className}`}
+      className={cls}
     >
-      <span className="v2-pill-label">
-        <span>{label}</span>
-        <span aria-hidden="true">{label}</span>
-      </span>
-      <span ref={knobRef} className="v2-knob" aria-hidden="true">
-        {knob}
-      </span>
+      {inner}
     </a>
   );
 }

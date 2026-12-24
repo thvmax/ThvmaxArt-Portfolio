@@ -11,10 +11,8 @@ export const metadata: Metadata = {
 /** Figma frame: ThvmaxArt / 05 Contact. */
 export default function ContactPage() {
   return (
-    <>
-      <main>
-        <ContactSection />
-      </main>
-    </>
+    <main id="main">
+      <ContactSection />
+    </main>
   );
 }

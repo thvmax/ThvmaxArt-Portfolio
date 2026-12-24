@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 /** Work — 3D orbital wheel, ruler dial, sound engine, and preloader (see WorkEditorial). */
 export default function WorkPage() {
   return (
-    <main>
+    <main id="main">
       <WorkEditorial />
     </main>
   );

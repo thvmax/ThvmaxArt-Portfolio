@@ -33,6 +33,12 @@ export interface V2Study {
   deliverables: string;
   chapters: V2Chapter[];
   stills: V2Still[];  // frames after the last chapter
+  nda?: {
+    heading: string;
+    body: string;
+    ctaLabel: string;
+    subject: string;
+  };
   result?: {
     figure: string;
     caption: string;
@@ -76,15 +82,11 @@ export const v2Site = {
   email: 'thutasoe24@gmail.com',
   phone: '+971 56 577 6382',
   phoneHref: '+971565776382',
+  whatsappHref: 'https://wa.me/971565776382',
   based: 'Dubai, UAE',
   status: 'Available immediately',
   languages: 'English · Burmese',
   menuFooter: 'DUBAI, UAE  ·  AVAILABLE NOW',
-};
-
-export const v2Intro = {
-  // five lines, set three times down the screen like verses
-  lines: ['THVMAX — THU TA SOE', 'ART DIRECTION', 'MOTION & PRODUCTION', 'PRODUCT & UI DESIGN', 'DUBAI, UAE — 2026'],
 };
 
 // One route per page — the site is multi-page, not a one-pager.
@@ -99,12 +101,9 @@ export const v2Social = [
   { label: 'LinkedIn', handle: 'linkedin.com/in/thu-ta-soe', href: 'https://linkedin.com/in/thu-ta-soe' },
   { label: 'Behance', handle: 'behance.net/Thvmax', href: 'https://behance.net/Thvmax' },
   { label: 'Instagram', handle: 'instagram.com/thvmax', href: 'https://instagram.com/thvmax' },
-  { label: 'Portfolio', handle: 'bit.ly/4eEx9OB', href: 'https://bit.ly/4eEx9OB' },
 ];
 
-// Contact frame lists LinkedIn / Behance / Portfolio; the menu overlay
-// lists LinkedIn / Behance / Instagram.
-export const v2ContactLinks = v2Social.filter((s) => s.label !== 'Instagram');
+export const v2ContactLinks = v2Social;
 
 // ─── Reach ───────────────────────────────────────────────────────────
 // Where the work has been made and where it is offered. Shown on About
@@ -350,6 +349,11 @@ export const v2Work: V2Project[] = [
         },
       ],
       stills: [],
+      result: {
+        figure: '45K→75K',
+        caption: 'organic follower growth (+67%) across the Velosi brand channel.',
+        body: 'Built by pairing consistent corporate grid discipline with timely cultural, regional and engineering storytelling across the UAE and GCC.',
+      },
     },
   },
   {
@@ -456,13 +460,13 @@ export const v2Work: V2Project[] = [
           body: 'High-fidelity screens with sharper hierarchy and shorter task paths, plus a UI library that lets the team ship new modules without reinventing the interface each time.',
         },
       ],
-      stills: [
-        { label: 'Dashboard overview', note: 'Desktop', grade: 0.22, span: 'half' },
-        { label: 'Module screen', note: 'Inspection flow', grade: 0.44, span: 'half' },
-        { label: 'Component library', note: 'Design system', grade: 0.22, span: 'third' },
-        { label: 'Responsive views', note: 'Tablet + mobile', grade: 0.44, span: 'third' },
-        { label: 'Data tables', note: 'Density study', grade: 0.22, span: 'third' },
-      ],
+      stills: [],
+      nda: {
+        heading: 'Interface screens are protected under client NDA.',
+        body: 'Velosi’s asset-integrity ERP and field-inspection modules are proprietary enterprise software. Information architecture diagrams, component system specs, and redacted screens are available to review live on request.',
+        ctaLabel: 'Request private walkthrough',
+        subject: 'Velosi ERP Software UI/UX — Walkthrough Request',
+      },
     },
   },
   {
@@ -979,32 +983,9 @@ export const v2Work: V2Project[] = [
       stills: [],
     },
   },
-  {
-    slug: 'thvmax-studio-site',
-    name: 'THVMAX Studio Site',
-    nameLines: ['THVMAX', 'Studio Site'],
-    cat: 'Studio · Web Design',
-    year: '2024',
-    accent: 'rgb(120, 128, 136)',
-    study: {
-      lede: 'Design and build of this portfolio — art direction, interaction design and front-end.',
-      client: 'Self-initiated',
-      role: 'Designer · Developer',
-      year: '2024 — 26',
-      deliverables: 'Art direction, interaction\ndesign, front-end build',
-      chapters: [],
-      stills: [
-        { label: 'Art direction', note: 'System', grade: 0.22, span: 'half' },
-        { label: 'Interaction design', note: 'Motion', grade: 0.44, span: 'half' },
-      ],
-    },
-  },
 ];
 
 // ─── 01 Home ─────────────────────────────────────────────────────────
-// No Figma frame exists for Home — this is the landing page the
-// multi-page structure needs, written in the same system and using the
-// hero line already in content/data.json.
 
 /** A heading line, split into segments so it can be masked per line. */
 export type V2HeadSeg = { t: string; i?: boolean };
@@ -1013,58 +994,29 @@ export const v2Home = {
   label: 'THVMAX — THU TA SOE',
   // pre-split for the masked line reveal — no runtime text measuring
   headLines: [
-    [{ t: 'Shaping brand visuals,' }],
-    [{ t: 'campaigns and motion' }],
-    [{ t: 'that ' }, { t: 'audiences remember', i: true }, { t: '.' }],
+    [{ t: 'Art direction, campaigns' }],
+    [{ t: 'and product systems that' }],
+    [{ t: 'move ' }, { t: 'real markets.', i: true }],
   ] as V2HeadSeg[][],
   intro2:
-    'Senior creative designer from Myanmar, based in Dubai — campaign art direction, motion and product UI for brands across the UAE, the Middle East and worldwide.',
+    'Myanmar-born senior creative designer based in Dubai — bridging high-energy FMCG campaigns (Pepsi, STING) with disciplined UAE enterprise brand and UI systems (Velosi).',
   scrollCue: 'SCROLL',
-  headingLead: 'Shaping brand visuals, campaigns and motion that ',
-  headingItalic: 'audiences remember',
-  intro:
-    'Senior creative designer working across campaign art direction, motion and product UI — seven years, six organisations, four countries.',
   reel: {
     src: '/case-studies/sting-night-life/hero-video.mp4',
-    label: 'SHOWREEL',
-    note: '2026 REEL — 01:12',
+    poster: '/work/sting-nightlife-repositioning/hero.jpg',
+    label: 'FEATURED FILM',
+    note: 'STING NIGHTLIFE — CAMPAIGN CUTDOWN',
   },
   featuredLabel: 'SELECTED WORK',
   featuredCta: 'All work',
 };
 
-// ─── 02 Work ─────────────────────────────────────────────────────────
-
-export const v2WorkSection = {
-  label: 'SELECTED WORK',
-  headingLead: 'Six projects. Six numbers',
-  headingRest: 'that ',
-  headingItalic: 'actually moved',
-  intro:
-    'Campaign art direction, motion and product design for FMCG and enterprise brands across Myanmar and the UAE.',
-  previewHint: '↳ preview follows the cursor',
-  cta: {
-    label: 'NEXT',
-    headingLead: 'Want the ',
-    headingItalic: 'thinking',
-    headingRest: ' behind these?',
-    button: 'Read a case study',
-  },
-};
-
 // ─── Work subpage ────────────────────────────────────────────────────
-// The home page shows five rows under the Figma headline; the full
-// index gets its own line so the two pages don't repeat themselves.
 
 export const v2WorkPage = {
   label: 'SELECTED WORK',
-  headingLead: 'Twenty-one projects, four countries,',
-  headingItalic: 'one instinct',
   intro:
     'Campaign art direction, social, print, identity and product design for FMCG, insurance and enterprise brands across Myanmar and the UAE.',
-  // the marquee footer carries scope only, so it sits on one line and
-  // matches the hover state it swaps with
-  scope: 'Campaign · Social · Print · Identity · Product',
 };
 
 // ─── 04 About ────────────────────────────────────────────────────────
@@ -1075,7 +1027,7 @@ export const v2About = {
   headingRest: 'one ',
   headingItalic: 'can’t afford to',
   lead: 'I’m Thu Ta Soe, a senior creative designer in Dubai working across campaign art direction, motion and product UI. I spent two years making energy drinks look like a night out, and the two after that making asset-integrity software look like something an engineer would actually want to open. The instinct is the same in both — find the one true thing the brand can say, then build a system disciplined enough that other people can say it without me.',
-  body: 'I work across corporate identity, campaign art direction, motion and product UI. Seven years, six organisations, four countries’ worth of brand guidelines. I use generative tools daily — Midjourney, Firefly, Runway, Kling — but the direction and the judgement stay mine; they compress execution, not thinking.',
+  body: 'I work across corporate identity, campaign art direction, motion and product UI — seven years across six organisations in Myanmar and the UAE, plus remote clients worldwide. I use generative tools daily — Midjourney, Firefly, Runway, Kling — but the direction and the judgement stay mine; they compress execution, not thinking.',
   portrait: {
     src: '/portrait.jpg',
     label: 'PORTRAIT',
@@ -1085,7 +1037,7 @@ export const v2About = {
   stats: [
     { value: '7+', label: 'Years experience' },
     { value: '20+', label: 'Campaigns executed' },
-    { value: '2K+', label: 'Projects visualised' },
+    { value: '2K+', label: 'Brand visuals shipped' },
     { value: '≈10%', label: 'Share lift on STING' },
   ],
   experience: [
@@ -1190,4 +1142,4 @@ export const nextProject = (slug: string) => {
 // Plate gradient standing in for artwork until real assets land.
 // The site chrome is black and white; the work itself carries colour.
 export const plate = (accent: string, angle = 137) =>
-  `linear-gradient(${angle}deg, ${accent} 0%, #0b0c0d 74%)`;
+  `linear-gradient(${angle}deg, ${accent} 0%, var(--plate-end, #0b0c0d) 74%)`;

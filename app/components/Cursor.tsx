@@ -43,7 +43,7 @@ export default function Cursor() {
       const target = e.target as HTMLElement | null;
       if (!target?.closest) return;
       ring.classList.toggle('is-active', !!target.closest('[data-cursor="hover"], a, button'));
-      ring.classList.toggle('is-light', !!target.closest('.v2-invert'));
+      ring.classList.toggle('is-light', !!target.closest('.v2-invert, .v2-case-result'));
     };
 
     const onLeave = () => {

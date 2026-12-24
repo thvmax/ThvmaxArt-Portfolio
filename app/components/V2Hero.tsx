@@ -4,17 +4,13 @@ import { useRef } from 'react';
 import { gsap } from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { v2Home, v2Site } from '@/lib/v2content';
-import { onIntroDone } from './V2Intro';
 
 gsap.registerPlugin(useGSAP);
 
 /**
  * Hero typography.
- *
- * Each heading line sits in its own mask and rises from below with a
- * slight lean, staggered — the line above is still settling as the next
- * one starts, so it reads as one movement rather than three. Waits for
- * the intro to lift before it plays.
+ * Renders immediately on first paint with a crisp masked-line entrance
+ * (~0.7s, instant under `prefers-reduced-motion: reduce`) — no splash lockout.
  */
 export default function V2Hero() {
   const rootRef = useRef<HTMLElement | null>(null);
@@ -22,40 +18,22 @@ export default function V2Hero() {
   useGSAP(
     () => {
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const routing = document.documentElement.classList.contains('v2-routing');
-
-      if (reduced || routing) {
+      if (reduced) {
         gsap.set('.v2-hero-line > span', { yPercent: 0, y: 0, rotate: 0 });
         gsap.set('.v2-hero-label, .v2-hero-intro, .v2-hero-cue', { opacity: 1, y: 0 });
         return;
       }
 
-      const play = () => {
-        const tl = gsap.timeline({ defaults: { ease: 'power4.out' } });
-
-        tl.to('.v2-hero-label', { opacity: 1, y: 0, duration: 0.7 })
-          // fromTo, not to: the CSS start state is a percentage transform,
-          // which GSAP reads back as pixels — animating yPercent alone
-          // would leave that pixel offset in place.
-          .fromTo(
-            '.v2-hero-line > span',
-            { yPercent: 105, y: 0, rotate: 3 },
-            {
-              yPercent: 0,
-              y: 0,
-              rotate: 0,
-              duration: 1.15,
-              stagger: 0.085,
-            },
-            '-=0.45',
-          )
-          .to('.v2-hero-intro', { opacity: 1, y: 0, duration: 0.8 }, '-=0.7')
-          .to('.v2-hero-cue', { opacity: 1, y: 0, duration: 0.6 }, '-=0.5');
-      };
-
-      // Sticky gate: fires immediately if the intro has already lifted,
-      // so the hero can never miss the hand-off.
-      return onIntroDone(play);
+      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+      tl.to('.v2-hero-label', { opacity: 1, y: 0, duration: 0.5 })
+        .fromTo(
+          '.v2-hero-line > span',
+          { yPercent: 102, y: 0, rotate: 1.5 },
+          { yPercent: 0, y: 0, rotate: 0, duration: 0.85, stagger: 0.065 },
+          '-=0.35',
+        )
+        .to('.v2-hero-intro', { opacity: 1, y: 0, duration: 0.65 }, '-=0.5')
+        .to('.v2-hero-cue', { opacity: 1, y: 0, duration: 0.5 }, '-=0.4');
     },
     { scope: rootRef },
   );
@@ -85,7 +63,7 @@ export default function V2Hero() {
 
       <p className="v2-hero-intro">{v2Home.intro2}</p>
 
-      <span className="v2-hero-cue">
+      <span className="v2-hero-cue" aria-hidden="true">
         {v2Home.scrollCue}
         <i />
       </span>

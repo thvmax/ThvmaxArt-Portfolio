@@ -7,8 +7,13 @@ export function generateStaticParams() {
   return v2Work.map((p) => ({ slug: p.slug }));
 }
 
-export function generateMetadata({ params }: { params: { slug: string } }): Metadata {
-  const project = findProject(params.slug);
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const project = findProject(slug);
   if (!project) return { title: 'Case study' };
 
   const lede = project.study?.lede ?? project.cat;
@@ -16,6 +21,7 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
   const description = client
     ? `${lede} ${client} — ${project.cat}, by Thu Ta Soe (THVMAX).`
     : `${lede} ${project.cat}, by Thu Ta Soe (THVMAX).`;
+  const ogImage = project.hero?.src ?? project.hero?.set?.[0]?.src ?? project.cover;
   return {
     title: project.name,
     description,
@@ -25,12 +31,24 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
       description,
       url: `/work/${project.slug}`,
       type: 'article',
+      ...(ogImage ? { images: [{ url: ogImage, alt: project.name }] } : {}),
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${project.name} — THVMAX`,
+      description,
+      ...(ogImage ? { images: [ogImage] } : {}),
     },
   };
 }
 
-export default function CaseStudyPage({ params }: { params: { slug: string } }) {
-  const project = findProject(params.slug);
+export default async function CaseStudyPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const project = findProject(slug);
   if (!project) notFound();
 
   // Ties each case study back to the person, so the work ranks for the name.
@@ -52,7 +70,7 @@ export default function CaseStudyPage({ params }: { params: { slug: string } }) 
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
-      <main>
+      <main id="main">
         <CaseStudy project={project} next={nextProject(project.slug)} />
       </main>
     </>

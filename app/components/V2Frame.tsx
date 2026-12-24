@@ -22,6 +22,9 @@ export default function V2Frame({ children }: { children: ReactNode }) {
     <SmoothScroll>
       <PageTransition>
         <div className="v2" id="top">
+          <a href="#main" className="v2-skip">
+            Skip to content
+          </a>
           <Cursor />
           <V2Nav />
           {children}
